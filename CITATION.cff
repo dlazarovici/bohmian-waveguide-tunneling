@@ -1,15 +1,18 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
-title: "Simulation code for: Velocity of a Quantum Particle in a Classically Forbidden Region"
+title: "Simulation code for: Tunneling Time, Dwell Time, and Bohmian Velocity in a Classically Forbidden Region"
 abstract: >-
-  GPU (CuPy) split-step simulation of a Gaussian wavepacket scattering off a
-  potential step in a coupled double-well waveguide, with Bohmian-trajectory
-  integration and dwell-time analysis. Produces the figures of the accompanying
-  paper by C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka and N. Zanghi.
+  Split-operator simulation (GPU/CuPy, NumPy fallback) of a Gaussian wave
+  packet impinging on a potential step in a coupled double-well waveguide,
+  with Bohmian trajectories, dwell-time statistics and transverse-mode
+  diagnostics. Produces the numerical results of the accompanying paper by
+  C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka and N. Zanghi, and of its
+  extended companion paper, arXiv:2607.00100.
 type: software
 license: GPL-3.0-or-later
-version: 1.0.0
-date-released: "2026-07-30"
+version: 2.1.1
+date-released: "2026-11-29"
+repository-code: "https://github.com/dlazarovici/bohmian-waveguide-tunneling"
 authors:
   - family-names: Lazarovici
     given-names: Dustin
@@ -21,3 +24,4 @@ keywords:
   - tunneling
   - evanescent waves
   - coupled waveguides
+  - split-operator Fourier method

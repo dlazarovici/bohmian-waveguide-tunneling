@@ -1,7 +1,8 @@
 {
-  "title": "Simulation code for: Velocity of a Quantum Particle in a Classically Forbidden Region",
-  "description": "<p>GPU (CuPy) split-step simulation of a Gaussian wavepacket scattering off a potential step in a coupled double-well waveguide, with Bohmian-trajectory integration and dwell-time analysis. This is the code that produced the figures of the accompanying paper by C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka and N. Zangh&igrave;.</p><p>A correct build prints hbar*J0 = 26.2 ueV at startup and satisfies d0 = -Delta - hbar*J0 exactly (d0 = +0.017510 at DETUNING_MEV = -0.07).</p>",
+  "title": "Simulation code for: Tunneling Time, Dwell Time, and Bohmian Velocity in a Classically Forbidden Region",
+  "description": "<p>Split-operator simulation (GPU/CuPy, NumPy fallback) of a Gaussian wave packet impinging on a potential step in a coupled double-well waveguide, with Bohmian trajectories, dwell-time statistics and transverse-mode diagnostics. This is the code that produced the numerical results of the accompanying paper by C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka and N. Zangh&igrave;, and of its extended companion paper, arXiv:2607.00100.</p><p>Version 2.1.1 is numerically identical to version 2.1, with which the data of the paper were produced; it differs in documentation only. The code was written with the assistance of Claude Opus (Anthropic) and validated by D. Lazarovici.</p>",
   "upload_type": "software",
+  "version": "2.1.1",
   "license": "GPL-3.0-or-later",
   "access_right": "open",
   "creators": [
@@ -15,6 +16,9 @@
     "tunneling",
     "evanescent waves",
     "coupled waveguides",
-    "split-step Fourier method"
+    "split-operator Fourier method"
+  ],
+  "related_identifiers": [
+    { "identifier": "arXiv:2607.00100", "relation": "isSupplementTo", "scheme": "arxiv" }
   ]
 }

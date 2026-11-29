@@ -1,22 +1,42 @@
-# Velocity of a Quantum Particle in a Classically Forbidden Region — simulation code
+# Bohmian trajectories in a coupled-waveguide tunneling model — simulation code
 
-Code written by Dustin Lazarovici (Technion) with Claude AI. 
-
-Simulation and analysis code accompanying:
+Simulation and analysis code accompanying
 
 > C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka, and N. Zanghì,
-> *Velocity of a Quantum Particle in a Classically Forbidden Region* (2026).
+> *Tunneling Time, Dwell Time, and Bohmian Velocity in a Classically Forbidden Region* (2026)
 
-A 2D split-step (GPU/CuPy) solver for a Gaussian wavepacket scattering off a
-potential step in a coupled double-well waveguide, with Bohmian-trajectory
-integration and dwell-time statistics.
+and its extended companion paper,
+*Velocity of a Quantum Particle in a Classically Forbidden Region*,
+[arXiv:2607.00100](https://arxiv.org/abs/2607.00100).
+Both respond to Sharoglazova et al., Nature **643**, 67 (2025).
+Equation, section, and figure numbers below refer to the first paper.
+
+A two-dimensional split-operator solver (GPU via CuPy, NumPy fallback) for a
+Gaussian wave packet impinging on a potential step in a coupled double-well
+waveguide, with Bohmian trajectories, dwell-time statistics, and
+transverse-mode diagnostics.
+
+The code was written with the assistance of Claude Opus (Anthropic) and
+validated by D. Lazarovici through the checks described in Appendix A of the
+paper.
+
+## Files
+
+| file | version | role |
+|---|---|---|
+| `DWtunneling.py` | 2.1.1 | main simulation; one run per invocation |
+| `batch_sigx_sweep.py` | 2.1.1 | runs a sweep over the packet width, one process per GPU |
+| `plot_dwell_time_from_batch.py` | 2.8.1 | dwell-time figure from the sweep results |
+
+Release 2.1.1 is numerically identical to 2.1, the version that produced the
+data of the paper; it differs in documentation only.
 
 ## Requirements
 
-- CUDA-capable GPU and `cupy`
-- `numpy >= 2.0` (the code uses `np.trapezoid`)
-- `scipy >= 1.7`, `matplotlib`, `tqdm`
-- optional: `numba` (CPU trajectory interpolation), `imageio` (video output)
+- `numpy >= 2.0`, `scipy`, `matplotlib`
+- `cupy` and a CUDA-capable GPU for production runs (without it the code falls
+  back to NumPy, which is adequate for small test runs only)
+- optional: `tqdm` (progress bar)
 
 ```bash
 conda create -n dwtun python=3.11
@@ -24,67 +44,80 @@ conda activate dwtun
 conda install -c conda-forge cupy "numpy>=2" scipy matplotlib tqdm
 ```
 
-## Files
+## Model and units
 
-| file | role |
-|---|---|
-| `DWtunneling.py` | main simulation; one run per invocation |
-| `batch_sigx_sweep.py` | drives a multi-GPU sweep over `sigx` |
-| `plot_dwell_time_from_batch.py` | plots the resulting `VEL_*.json` files |
+For `x < 0` a harmonic guide centred at `y = +y0` (the main waveguide); for
+`x > 0` a step `V_STEP` plus the quartic double well `0.5*mu*(y^2 - y0^2)^2`
+(paper, Eq. (1)). The condition that the harmonic ground-state energy equals
+the doublet average (paper, Sec. 2) is implemented by adding a constant
+(about 30 µeV) to the double well.
 
-## Verifying a correct build
+Code units are `hbar = m = 1` with length unit `L0 = 2 µm`, hence
+`E0 = hbar^2/(m L0^2) = 2.50 meV` and `T0 = hbar/E0 = 0.264 ps`
+for `m = 6.95e-36 kg`. With the default parameters, `hbar*omega = 0.522 meV`,
+`hbar*J0 = 26.3 µeV`, and `V_STEP = 0.2048` is a step of 0.512 meV above the
+doublet average. The packet width `SIGX` (code units) corresponds to the
+spectral width `sigma_k = 1/(2*SIGX)`; `SIGX = 100` is
+`sigma_k = 2.5e-3 µm^-1`. The detuning `DETUNING_MEV` is `E_k - V0` in meV.
 
-Two quantities are printed at startup and identify a correct build:
+The module docstring of `DWtunneling.py` lists the numerical conventions and
+the correspondence between code quantities and the symbols of the paper.
 
-- `hbar*J0 = 26.2 ueV`
-- `d0 = -Delta - hbar*J0` **exactly** — e.g. `d0 = +0.017510` at `DETUNING_MEV = -0.07`
-
-`d0` follows from the Eq. (3) offset `delta_y`, which is **added** to the
-right-side potential (see the "Right-side theory" block). Subtracting it instead
-doubles the transverse zero-point mismatch and is wrong; at `DETUNING_MEV = -0.07`
-it opens the symmetric channel and the run is no longer evanescent.
-
-## Reproducing the figures
-
-> **TODO (author):** confirm each row against the run logs before release —
-> in particular `x_max` for the propagative runs, which must exceed the
-> population-transfer length `X_tun = pi/(2*dk)` (~52 code units at
-> `DETUNING_MEV = +0.15`). The default `x_max = +100` places the right
-> absorber at `x = 25`, which is too small for the propagative regime.
-
-| figure | regime | key parameters |
-|---|---|---|
-| Fig. 4 (trajectories) | evanescent | `DETUNING_MEV = -0.07`, `sigx = 100` (sigma_k = 2.5e-3 um^-1) |
-| Fig. 5 top (migration histogram) | propagative | `DETUNING_MEV = +0.15`, `sigx = 100`, larger `x_max` |
-| Fig. 5 bottom | evanescent | `DETUNING_MEV = -0.07`, `sigx = 100` |
-| Fig. 6 (density + trajectories) | propagative | `DETUNING_MEV = +0.15`, `x_max` >= ~300 |
-| Fig. 7 (dwell time vs sigma_k) | evanescent | `DETUNING_MEV = -0.09`, sweep `sigx` via `batch_sigx_sweep.py` |
-
-Batch invocation (one run -> one `VEL_<run_tag>.json`):
+## Usage
 
 ```bash
-python DWtunneling.py --DETUNING_MEV -0.09 --sigx 100 \
-    --outdir batch_out --run_tag sigx=100 --traj --no_anim --no_video
+python DWtunneling.py --DETUNING_MEV -0.07 --SIGX 100 --OUTDIR runs
 ```
 
-## Unit system
+Every entry of the `PARAMS` block can be given as `--KEY value`. `NX` (`NY`)
+takes precedence over `DX` (`DY`); pass `--NX 0` to set the grid by `DX`.
 
-Code units set `hbar = m = 1`. The length unit is fixed by the transverse well
-position, `L0 = y0_exp / y0_code = 2e-6 m`; then `E0 = hbar^2/(m*L0^2)` and
-`T0 = hbar/E0`. So 1 code length = 2 um, 1 code energy = 2.4993 meV,
-1 code time = 0.2635 ps.
+Each run writes
 
-Note that the module-level `L0` is in **metres**; the plotting blocks use a
-separate `CODE_TO_UM = 2.0` for micrometres.
+- `<OUTDIR>/<tag>/summary.txt` — dwell times, penetration probability, and the
+  numerical checks (norm, boundary densities, equivariance, mode weights),
+- `<OUTDIR>/<tag>/data.npz` — full data,
+- `<OUTDIR>/<tag>/figs/` — diagnostic figures,
+- `<OUTDIR>/VEL_<tag>.json` — the summary read by the plotting script.
 
-## Known limitations
+Figures can be re-made from saved data with
+`python DWtunneling.py --REPLOT <OUTDIR>/<tag>/data.npz`.
 
-See the "Numerical caveats" section of the module docstring: absorber geometry
-versus the ROI, the velocity-field regularisation thresholds, the truncated
-initial ensemble, the first-order-in-time RK2 step, and the ROI storage memory
-cost. None affects the published runs; all constrain reuse at other parameters.
+A quick test on a CPU (about two minutes):
+
+```bash
+python DWtunneling.py --CPU true --DETUNING_MEV -0.09 --SIGX 20 \
+    --NX 1024 --NY 128 --DT 0.05 --N_TRAJ 4000 --N_HIST 500
+```
+
+## Reproducing the figures of the paper
+
+| figure | regime | command |
+|---|---|---|
+| Fig. 2(a) | propagating | `python DWtunneling.py --DETUNING_MEV 0.15 --SIGX 100 --NX 8192 --NY 1024` |
+| Fig. 2(b) | evanescent | `python DWtunneling.py --DETUNING_MEV -0.07 --SIGX 100 --NX 4096 --NY 512` |
+| Fig. 3 | evanescent | `python batch_sigx_sweep.py`, then `python plot_dwell_time_from_batch.py batch_out --delta -0.09` |
+
+Fig. 2 shows the output `figs/F2_migration_histogram` of the two runs (10^6
+trajectories each). Fig. 3 is the output `dwell_time_analysis_top` of the
+plotting script; the sweep uses `DETUNING_MEV = -0.09`,
+`SIGX = 60, 70, ..., 140`, and 3 × 10^5 trajectories per point (the defaults
+of `batch_sigx_sweep.py`).
+
+## Checking a run
+
+At startup the code prints `hbar*J0` (26.25 µeV for the default potential) and
+the check `d0 = -Delta - hbar*J0`, which must hold to all printed digits. The
+summary reports, among other things, the conserved norm including the absorbed
+part, the maximal density at the domain boundaries, and the maximal deviation
+between the fraction of trajectories in `x > 0` and the quantum probability
+(equivariance). The values obtained for the runs of the paper are given in its
+Appendix A.
 
 ## License
 
-GPL-3.0-or-later — see `LICENSE`. Derivative works that are distributed must
-also be released under the GPL.
+GPL-3.0-or-later — see `LICENSE`.
+
+## Citation
+
+Please cite the paper and this repository; see `CITATION.cff`.
