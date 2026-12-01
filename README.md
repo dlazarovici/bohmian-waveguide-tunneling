@@ -26,10 +26,11 @@ paper.
 |---|---|---|
 | `DWtunneling.py` | 2.1.1 | main simulation; one run per invocation |
 | `batch_sigx_sweep.py` | 2.1.1 | runs a sweep over the packet width, one process per GPU |
-| `plot_dwell_time_from_batch.py` | 2.8.1 | dwell-time figure from the sweep results |
+| `plot_dwell_time_from_batch.py` | 2.10 | dwell-time figure from the sweep results |
 
-Release 2.1.1 is numerically identical to 2.1, the version that produced the
-data of the paper; it differs in documentation only.
+This is release 2.1.2. The simulation is numerically identical to 2.1, the
+version that produced the data of the paper; later changes concern the
+documentation and the plotting script.
 
 ## Requirements
 

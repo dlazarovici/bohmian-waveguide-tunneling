@@ -10,8 +10,8 @@ abstract: >-
   extended companion paper, arXiv:2607.00100.
 type: software
 license: GPL-3.0-or-later
-version: 2.1.1
-date-released: "2026-11-29"
+version: 2.1.2
+date-released: "2026-12-01"
 repository-code: "https://github.com/dlazarovici/bohmian-waveguide-tunneling"
 authors:
   - family-names: Lazarovici

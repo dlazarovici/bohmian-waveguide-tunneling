@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-plot_dwell_time_from_batch.py -- version 2.8.1
+plot_dwell_time_from_batch.py -- version 2.10
 
 Dwell-time figures from the VEL_*.json files written by DWtunneling.py >= 2.1
 (e.g. via batch_sigx_sweep.py).  The single-panel output <out>_top is Fig. 3 of
@@ -9,13 +9,16 @@ Region" ("the paper"); the two-panel output adds a zoom on the unconditional
 dwell time.
 
   (a) Mean dwell time of the trajectories that enter x > 0, versus sigma_k, with
-      a C/sigma_k fit and the narrow-band prediction, paper Eq. (18),
+      the narrow-band prediction, paper Eq. (18),
           tau_B = sqrt(pi/2) m / (hbar k0 sigma_k).
+      A C/sigma_k fit to the points is computed and printed (for the caption) but
+      not drawn: it coincides with the prediction within the line width.
   (b) Unconditional dwell time (zoomed): mean over all trajectories (with SE),
-      their average over the sweep, and the two-mode Buettiker dwell time
-      tau_bar_d(k0) at the central energy -- by default for A_s = A_a (the
-      matching condition of the paper, Sec. 2; tau_bar_d as in Sec. 6), with
-      --tau_d indep for independent channel matching.
+      their average over the sweep, and the Buettiker dwell time at the central
+      energy.  By default this is tau_d(k0) of the one-dimensional step, paper
+      Eq. (12), with kappa^2 = 2 V0 - k0^2.  --tau_d dirichlet gives the value of
+      the two-level reduction with A_s = A_a (the matching condition of the
+      paper, Sec. 2); --tau_d indep the one for independent channel matching.
       --show_wf adds the exact wave-function value int dt P(x>0, t).
 
 Conventions (paper)
@@ -23,6 +26,7 @@ Conventions (paper)
 Delta = E_k - V0, with V0 the step from the left transverse ground state to the
 doublet average (paper, Sec. 2); kappa_pm^2 = 2(V0 -+ hbar J0) - k^2 (code units
 hbar = m = 1); sigma_k = 1/(2 sigma_x) is the std of |psi_hat(k)|^2.
+One-dimensional step:  tau_1d(k) = 2k / (kappa (k^2 + kappa^2)),  kappa^2 = 2 V0 - k^2.
 Two-mode stationary dwell time in x > 0 (incident current k):
     A_s = A_a = 2k / (sqrt(2) (k + i kappa_bar)):
         tau_D(k)     = 2k/(k^2 + kappa_bar^2) * [1/(2 kappa_+) + 1/(2 kappa_-)]
@@ -40,11 +44,21 @@ Usage
     python plot_dwell_time_from_batch.py batch_out --delta -0.09
     python plot_dwell_time_from_batch.py              # folder dialog; single detuning auto
 Output: <out>.pdf/.png (two panels) and <out>_top.pdf/.png (panel (a) only).
-Options: --tol (meV), --out NAME, --tau_d paper|indep, --show_wf, --allow_old,
+Options: --tol (meV), --out NAME, --tau_d 1d|dirichlet|indep, --show_wf, --allow_old,
          --allow_mixed, --no_show
 
 Changelog
 ---------
+2.10 The C/sigma_k fit is no longer drawn (still computed and printed).  Black
+     solid line: narrow-band prediction; black dashed line: tau_d(k0).
+2.9  The Buettiker reference line is by default tau_d(k0) of the one-dimensional
+     step (paper Eq. (12)) instead of the two-level value (--tau_d 1d, new
+     default; "dirichlet" and "indep" give the two-level values, "paper" is kept
+     as an alias of "dirichlet").  New colour scheme that does not rely on hue:
+     simulation in colour (blue circles, vermillion squares, thick light-blue
+     fit), analytical predictions in black (dashed: narrow-band prediction,
+     dash-dotted: tau_d), so that the fit and the prediction, which coincide,
+     differ by width and lightness.  Data and fit unchanged.
 2.8.1  Documentation only: references to the revised paper (Fig. 3, Eq. (18),
      Secs. 2 and 6).  Figures unchanged.
 2.8  Single-panel figure: y-axis starts slightly below 0 so the markers of the
@@ -78,7 +92,7 @@ Changelog
 2.0  Paper-convention version for DWfinal.py output.
 """
 
-__version__ = "2.8.1"
+__version__ = "2.10"
 
 import argparse
 import glob
@@ -96,8 +110,11 @@ from scipy.optimize import curve_fit
 MIN_VERSION = (2, 1)
 HBAR_SI, M_SI, MEV_J = 1.055e-34, 6.95e-36, 1.602e-22
 
-COLORS = dict(entered="#4575B4", all="#2E7D32", wf="#000000", fit="#D55E00",
-              theory="#1565C0", tau_D="#7B1FA2", tau_ind="#7B1FA2")
+# Okabe-Ito colours (distinguishable under protan/deutan/tritan vision).
+# Simulation in colour (and by marker shape), analytical predictions in black
+# (solid: narrow-band prediction, dashed: tau_d).
+COLORS = dict(entered="#0072B2", all="#D55E00", wf="#000000",
+              theory="#000000", tau_D="#000000", tau_ind="#000000")
 
 
 # ----------------------------------------------------------------------------
@@ -188,6 +205,14 @@ def kappas(k, V0, J0):
     return np.sqrt(np.where(ok, kp2, np.nan)), np.sqrt(np.where(ok, km2, np.nan))
 
 
+def tau_1d(k, V0, J0=None):
+    """Buettiker dwell time of the one-dimensional step V0*Theta(x), paper Eq. (12)."""
+    k = np.asarray(k, float)
+    kap2 = 2 * V0 - k**2
+    kap = np.sqrt(np.where(kap2 > 0, kap2, np.nan))
+    return 2 * k / (kap * (k**2 + kap**2))
+
+
 def tau_dirichlet(k, V0, J0):
     kp, km = kappas(k, V0, J0)
     kb = 0.5 * (kp + km)
@@ -248,7 +273,7 @@ def check_common(runs, allow_mixed):
     return ref
 
 
-def make_figure(rows, ref, out_base, show, tau_d_mode="paper", show_wf=False, stored=None,
+def make_figure(rows, ref, out_base, show, tau_d_mode="1d", show_wf=False, stored=None,
                 top_size_cm=(8.64, 5.0)):
     sk = np.array([d["sigk_um"] for d in rows])
     get = lambda key: np.array([d[key] for d in rows], float)
@@ -263,13 +288,16 @@ def make_figure(rows, ref, out_base, show, tau_d_mode="paper", show_wf=False, st
     # tau = sqrt(pi/2) m/(hbar k0 sigma_k); hbar/m = um^2/T0_ps in um^2/ps, k0 in code units
     C_th = np.sqrt(np.pi / 2) * ref["T0_ps"] / (ref["k0"] * ref["um"])
 
-    fun = tau_dirichlet if tau_d_mode == "paper" else tau_independent
-    tau_d0 = float(fun(np.array(ref["k0"]), ref["V0"], ref["J0"])) * ref["T0_ps"]
-    tau_alt = float((tau_independent if tau_d_mode == "paper" else tau_dirichlet)(
-        np.array(ref["k0"]), ref["V0"], ref["J0"])) * ref["T0_ps"]
+    funs = {"1d": tau_1d, "dirichlet": tau_dirichlet, "indep": tau_independent}
+    names = {"1d": "1D step", "dirichlet": "two-level, A_s=A_a",
+             "indep": "two-level, independent"}
+    taus = {m: float(f(np.array(ref["k0"]), ref["V0"], ref["J0"])) * ref["T0_ps"]
+            for m, f in funs.items()}
+    tau_d0 = taus[tau_d_mode]
+    tau_label = r"$\tau_d(k_0)$" if tau_d_mode == "1d" else r"$\bar{\tau}_d(k_0)$"
     mean_all = float(np.mean(al))
-    if stored:
-        key = "tau_d2d_dirichlet" if tau_d_mode == "paper" else "tau_d2d_theory"
+    if stored and tau_d_mode != "1d":
+        key = "tau_d2d_dirichlet" if tau_d_mode == "dirichlet" else "tau_d2d_theory"
         vals = [v.get(key) for v in stored if v.get(key) is not None]
         if vals:
             dev = max(abs(v * ref["T0_ps"] - tau_d0) for v in vals) / tau_d0
@@ -280,9 +308,9 @@ def make_figure(rows, ref, out_base, show, tau_d_mode="paper", show_wf=False, st
           f"hbar*J0 = {ref['J0']*ref['E0_meV']*1e3:.2f} ueV, k0 = {ref['k0']/ref['um']:.4f} um^-1")
     print(f"[FIT] entered: C_fit = {C_fit:.4f} +- {C_err:.4f} ps um^-1,  Eq.(18): "
           f"C = {C_th:.4f}  (ratio {C_fit/C_th:.4f})")
-    print(f"[tau_d(k0)] {'A_s=A_a' if tau_d_mode == 'paper' else 'independent'}: "
-          f"{tau_d0:.4f} ps (plotted);  "
-          f"{'independent' if tau_d_mode == 'paper' else 'A_s=A_a'}: {tau_alt:.4f} ps")
+    print("[tau_d(k0)] " + ";  ".join(
+        f"{names[m]}: {taus[m]:.4f} ps" + (" (plotted)" if m == tau_d_mode else "")
+        for m in funs))
     print(f"[ALL] mean over sweep = {mean_all:.4f} ps;  mean / tau_d(k0) = {mean_all/tau_d0:.4f}")
     print(f"\n  {'sigma_k':>9} {'entered':>9} {'Eq.18':>8} {'traj all':>14} {'wf':>8} "
           f"{'traj/wf':>8} {'wf/th_D':>8} {'wf/th_I':>8} {'Born':>8}")
@@ -301,21 +329,18 @@ def make_figure(rows, ref, out_base, show, tau_d_mode="paper", show_wf=False, st
                    label=r"trajectories entering $x>0$"),
             Line2D([], [], color=COLORS["all"], marker="s", ms=ms, ls="",
                    label="all trajectories"),
-            Line2D([], [], color=COLORS["fit"], lw=lw,
-                   label=rf"fit {C_fit:.3f}/$\sigma_k$ ps µm$^{{-1}}$"),
-            Line2D([], [], color=COLORS["theory"], lw=lw, ls="--",
+            Line2D([], [], color=COLORS["theory"], lw=0.8 * lw,
                    label=rf"theory: {C_th:.3f}/$\sigma_k$ ps µm$^{{-1}}$"),
-            Line2D([], [], color=COLORS["tau_D"], lw=lw, ls="--",
-                   label=rf"$\bar{{\tau}}_d(k_0)$: {tau_d0:.2f} ps")]
+            Line2D([], [], color=COLORS["tau_D"], lw=0.8 * lw, ls="--",
+                   label=rf"{tau_label}: {tau_d0:.2f} ps")]
 
     def draw_top(a, title, journal=False):
         lw, ms, cap, s_all = (1.2, 3.5, 1.5, 12) if journal else (2, 7, 3, 45)
         a.errorbar(sk, ent, yerr=ent_se, fmt="o", ms=ms, capsize=cap, elinewidth=0.8,
                    color=COLORS["entered"], zorder=5)
-        a.scatter(sk, al, marker="s", s=s_all, color=COLORS["all"], alpha=0.8, zorder=4)
-        a.axhline(tau_d0, color=COLORS["tau_D"], lw=lw, ls="--", alpha=0.7, zorder=2)
-        a.plot(ss, C_fit / ss, color=COLORS["fit"], lw=lw)
-        a.plot(ss, C_th / ss, color=COLORS["theory"], lw=lw, ls="--")
+        a.scatter(sk, al, marker="s", s=s_all, color=COLORS["all"], zorder=4)
+        a.axhline(tau_d0, color=COLORS["tau_D"], lw=0.8 * lw, ls="--", zorder=2)
+        a.plot(ss, C_th / ss, color=COLORS["theory"], lw=0.8 * lw, zorder=3)
         a.set_ylabel("mean dwell time (ps)")
         if title:
             a.set_title(title)
@@ -329,7 +354,7 @@ def make_figure(rows, ref, out_base, show, tau_d_mode="paper", show_wf=False, st
         """Choose a legend position (and, if needed, extra headroom) such that the
         legend box covers none of the plotted points, error bars or curves."""
         xs_curve = np.concatenate([ss, ss, a.get_xlim()])
-        ys_curve = np.concatenate([C_fit / ss, C_th / ss, [tau_d0, tau_d0]])
+        ys_curve = np.concatenate([C_th / ss, C_th / ss, [tau_d0, tau_d0]])
         px = np.concatenate([sk, sk, sk, xs_curve, np.linspace(*a.get_xlim(), 50)])
         py = np.concatenate([ent + ent_se, ent - ent_se, al, ys_curve,
                              np.full(50, tau_d0)])
@@ -384,8 +409,8 @@ def make_figure(rows, ref, out_base, show, tau_d_mode="paper", show_wf=False, st
     b.errorbar(sk, al, yerr=al_se, fmt="s", ms=7, capsize=3, color=COLORS["all"],
                label="all trajectories", zorder=5)
     b.axhline(mean_all, color="dimgray", lw=2, label=f"mean: {mean_all:.3f} ps")
-    b.axhline(tau_d0, color=COLORS["tau_D"], lw=2, ls="--",
-              label=rf"$\bar{{\tau}}_d(k_0)$: {tau_d0:.3f} ps")
+    b.axhline(tau_d0, color=COLORS["tau_D"], lw=1.6, ls="--",
+              label=rf"{tau_label}: {tau_d0:.3f} ps")
     yv = list(al - al_se) + list(al + al_se) + [tau_d0]
     if show_wf:
         b.plot(sk, wf, "x", ms=9, mew=2, color=COLORS["wf"],
@@ -414,8 +439,10 @@ def main():
                     help="include results from DWtunneling < 2.1 / VEL_INTERP='v'")
     ap.add_argument("--allow_mixed", action="store_true",
                     help="allow runs with different k0/V0/J0 (theory uses the first run)")
-    ap.add_argument("--tau_d", choices=("paper", "indep"), default="paper",
-                    help="tau_d(k0) reference in (b): A_s=A_a (paper) or independent matching")
+    ap.add_argument("--tau_d", choices=("1d", "dirichlet", "indep", "paper"), default="1d",
+                    help="Buettiker reference: 1d = one-dimensional step, paper Eq. (12) "
+                         "(default); dirichlet = two-level value with A_s=A_a "
+                         "('paper' is an alias); indep = two-level, independent matching")
     ap.add_argument("--show_wf", action="store_true",
                     help="also plot the exact wave-function dwell integral in (b)")
     ap.add_argument("--top_size", default="8.64,5.0",
@@ -436,7 +463,8 @@ def main():
     ref = check_common(runs, args.allow_mixed)
     rows = collect(runs)
     make_figure(rows, ref, Path(folder) / args.out, not args.no_show,
-                tau_d_mode=args.tau_d, show_wf=args.show_wf,
+                tau_d_mode="dirichlet" if args.tau_d == "paper" else args.tau_d,
+                show_wf=args.show_wf,
                 stored=[r["tunneling_speed"] for r in runs],
                 top_size_cm=tuple(float(v) for v in args.top_size.split(",")))
 

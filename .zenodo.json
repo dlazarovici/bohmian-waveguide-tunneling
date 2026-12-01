@@ -1,8 +1,8 @@
 {
   "title": "Simulation code for: Tunneling Time, Dwell Time, and Bohmian Velocity in a Classically Forbidden Region",
-  "description": "<p>Split-operator simulation (GPU/CuPy, NumPy fallback) of a Gaussian wave packet impinging on a potential step in a coupled double-well waveguide, with Bohmian trajectories, dwell-time statistics and transverse-mode diagnostics. This is the code that produced the numerical results of the accompanying paper by C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka and N. Zangh&igrave;, and of its extended companion paper, arXiv:2607.00100.</p><p>Version 2.1.1 is numerically identical to version 2.1, with which the data of the paper were produced; it differs in documentation only. The code was written with the assistance of Claude Opus (Anthropic) and validated by D. Lazarovici.</p>",
+  "description": "<p>Split-operator simulation (GPU/CuPy, NumPy fallback) of a Gaussian wave packet impinging on a potential step in a coupled double-well waveguide, with Bohmian trajectories, dwell-time statistics and transverse-mode diagnostics. This is the code that produced the numerical results of the accompanying paper by C. Beck, S. Goldstein, D. Lazarovici, R. Tumulka and N. Zangh&igrave;, and of its extended companion paper, arXiv:2607.00100.</p><p>The simulation is numerically identical to version 2.1, with which the data of the paper were produced. Release 2.1.2 contains the plotting script (version 2.10) that produces the dwell-time figure of the paper. The code was written with the assistance of Claude Opus (Anthropic) and validated by D. Lazarovici.</p>",
   "upload_type": "software",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "license": "GPL-3.0-or-later",
   "access_right": "open",
   "creators": [
